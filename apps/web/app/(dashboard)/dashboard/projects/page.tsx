@@ -662,7 +662,7 @@ export default function ProjectsDashboard(): ReactElement {
                 <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--brand)" }} />
                 <p className="font-semibold text-[16px]" style={{ color: "var(--ink)" }}>AI Project Setup</p>
               </div>
-              <AiProjectEnhancer title={form.title} era={form.era} onApply={applyEnhanced} />
+              <AiProjectEnhancer onApply={applyEnhanced} />
             </div>
           )}
         </div>
