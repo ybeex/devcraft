@@ -191,7 +191,7 @@ export default function ProjectsDashboard(): ReactElement {
   const startNew = (): void => {
     setEditId(null);
     setForm({ ...EMPTY_FORM });
-    setShowAI(false);
+    setShowAI(true);
     setTab("new");
   };
 
