@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback, type ChangeEvent, type ReactElement } from "react";
 import { Sparkles } from "lucide-react";
-import { streamSSE, type ModelId, type StreamResult } from "@/lib/models";
+import { streamSSE, callAI, type ModelId, type StreamResult, type CallResult } from "@/lib/models";
 import { ModelDropdown } from "./ModelSelector";
 import { Button } from "@/components/ui/Button";
 
@@ -21,19 +21,17 @@ const TONE_OPTIONS: readonly ToneOption[] = [
   { value: "tutorial",       label: "Tutorial",       desc: "Step-by-step, beginner-friendly"  },
 ];
 
-const TOPIC_SUGGESTIONS: readonly string[] = [
-  "Why I chose Fastify over Express for my SaaS backend",
-  "What tailoring taught me about software architecture",
-  "Building a multi-tenant SaaS on a solo budget",
-  "PostgreSQL vs MongoDB: a practitioner's honest take",
-  "The maths behind efficient API pagination",
-];
+interface TopicIdea {
+  title: string;
+  angle: string;
+}
 
 interface AiBlogWriterProps {
   onInsert?: (mdx: string) => void;
+  onThumbnail?: (url: string) => void;
 }
 
-export function AiBlogWriter({ onInsert }: AiBlogWriterProps): ReactElement {
+export function AiBlogWriter({ onInsert, onThumbnail }: AiBlogWriterProps): ReactElement {
   const [topic, setTopic]     = useState<string>("");
   const [outline, setOutline] = useState<string>("");
   const [tone, setTone]       = useState<Tone>("conversational");
@@ -41,7 +39,7 @@ export function AiBlogWriter({ onInsert }: AiBlogWriterProps): ReactElement {
   const [draft, setDraft]     = useState<string>("");
   const [stage, setStage]     = useState<Stage>("idle");
   const [error, setError]     = useState<string>("");
-  const [showOutline, setShowOutline] = useState<boolean>(false);
+  const [showOutline, setShowOutline] = useState<boolean>(false);\n  const [topics, setTopics] = useState<TopicIdea[]>([]);\n  const [topicsLoading, setTopicsLoading] = useState<boolean>(false);\n  const [thumbnailLoading, setThumbnailLoading] = useState<boolean>(false);\n  const [thumbnailError, setThumbnailError] = useState<string>("");
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -67,6 +65,31 @@ export function AiBlogWriter({ onInsert }: AiBlogWriterProps): ReactElement {
       setError(result.error ?? "Generation failed.");
     }
   }, [topic, outline, tone, model, stage]);
+
+  const generateTopics = async (): Promise<void> => {
+    if (topicsLoading) return;
+    setTopicsLoading(true);
+    const response: CallResult<TopicIdea[]> = await callAI<TopicIdea[]>("/ai/blog/topics", {
+      count: 7,
+      avoid: topics.map((item: TopicIdea): string => item.title),
+    });
+    if (response.ok && response.data) setTopics(response.data);
+    else setError(response.error ?? "Could not generate topic ideas.");
+    setTopicsLoading(false);
+  };
+
+  const generateThumbnail = async (): Promise<void> => {
+    if (thumbnailLoading || !draft.trim()) return;
+    setThumbnailLoading(true);
+    setThumbnailError("");
+    const response: CallResult<{ coverImageUrl: string }> = await callAI<{ coverImageUrl: string }>("/ai/blog/thumbnail", {
+      title: topic.trim(),
+      content: draft,
+    });
+    if (response.ok && response.data?.coverImageUrl) onThumbnail?.(response.data.coverImageUrl);
+    else setThumbnailError(response.error ?? "Thumbnail generation failed.");
+    setThumbnailLoading(false);
+  };
 
   const stop = (): void => {
     abortRef.current?.abort();
@@ -100,19 +123,20 @@ export function AiBlogWriter({ onInsert }: AiBlogWriterProps): ReactElement {
             focus:border-(--brand) disabled:opacity-50"
           style={{ background: "var(--raised)", borderColor: "var(--rim)", color: "var(--ink)" }}
         />
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {TOPIC_SUGGESTIONS.map((s: string): ReactElement => (
-            <button
-              key={s}
-              type="button"
-              onClick={(): void => setTopic(s)}
-              className="text-[10px] px-2 py-1 rounded-full border transition-all hover:border-(--brand)"
-              style={{ background: "var(--raised)", borderColor: "var(--rim)", color: "var(--ghost)" }}
-            >
-              {s.length > 40 ? `${s.slice(0, 40)}…` : s}
+        <div className="flex items-center justify-between gap-2 mt-2">
+          <p className="text-[11px]" style={{ color: "var(--ghost)" }}>Not sure what to write about?</p>
+          <button type="button" onClick={(): void => { void generateTopics(); }} disabled={topicsLoading} className="text-[11px] font-semibold" style={{ color: "var(--brand)" }}>
+            {topicsLoading ? "Finding angles…" : "✦ Find me something to write about"}
+          </button>
+        </div>
+        {topics.length > 0 && <div className="flex flex-col gap-2 mt-3">
+          {topics.map((idea: TopicIdea): ReactElement => (
+            <button key={idea.title} type="button" onClick={(): void => setTopic(idea.title)} className="text-left rounded-xl border p-3 transition-colors hover:border-(--brand)" style={{ background: "var(--raised)", borderColor: "var(--rim)" }}>
+              <span className="block text-[12px] font-semibold" style={{ color: "var(--ink)" }}>{idea.title}</span>
+              <span className="block text-[11px] mt-1 leading-relaxed" style={{ color: "var(--ghost)" }}>{idea.angle}</span>
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       {/* Outline toggle */}
@@ -226,6 +250,11 @@ export function AiBlogWriter({ onInsert }: AiBlogWriterProps): ReactElement {
               <Button size="sm" variant="secondary" onClick={copy}>
                 Copy MDX
               </Button>
+              {stage === "done" && onThumbnail && (
+                <Button size="sm" variant="secondary" onClick={(): void => { void generateThumbnail(); }} loading={thumbnailLoading}>
+                  {thumbnailLoading ? "Making cover…" : "✦ Generate cover"}
+                </Button>
+              )}
               {onInsert && stage === "done" && (
                 <Button size="sm" onClick={(): void => onInsert(draft)}>
                   Insert into Editor
@@ -234,6 +263,7 @@ export function AiBlogWriter({ onInsert }: AiBlogWriterProps): ReactElement {
             </div>
           </div>
 
+          {thumbnailError && <p className="text-[11px]" style={{ color: "var(--neg-text)" }}>{thumbnailError}</p>}
           <pre
             className="p-4 rounded-xl text-[12px] leading-[1.7] overflow-auto max-h-100 whitespace-pre-wrap font-mono"
             style={{ background: "#14192b", color: "#c9cfe8", border: "1px solid var(--rim)" }}
