@@ -100,7 +100,7 @@ export function BulkProjectIntake({ onSaved }: BulkProjectIntakeProps): ReactEle
   };
 
   const saveSelected = async (): Promise<void> => {
-    const selected = rows.filter((row) => row.selected && row.result && row.status === "ready");
+    const selected = rows.filter((row) => row.selected && row.result && (row.status === "ready" || row.status === "save-error"));
     if (selected.length === 0) {
       setMessage("Select at least one successfully inspected project.");
       return;
@@ -142,7 +142,7 @@ export function BulkProjectIntake({ onSaved }: BulkProjectIntakeProps): ReactEle
     setInput((current) => current ? `${current.replace(/\s+$/, "")}\nhttps://demo.example | https://github.com/owner/repository` : "https://demo.example | https://github.com/owner/repository");
   };
 
-  const readyCount = rows.filter((row) => row.status === "ready" && row.selected).length;
+  const readyCount = rows.filter((row) => (row.status === "ready" || row.status === "save-error") && row.selected).length;
 
   return (
     <div className="flex flex-col gap-5">
@@ -186,7 +186,7 @@ export function BulkProjectIntake({ onSaved }: BulkProjectIntakeProps): ReactEle
             {rows.map((row) => (
               <div key={row.id} className="rounded-xl border p-4 flex flex-col gap-3" style={{ borderColor: "var(--rim)", background: "var(--raised)" }}>
                 <div className="flex items-start gap-3">
-                  {row.status !== "saved" && row.status !== "error" && row.status !== "save-error" && (
+                  {row.status !== "saved" && row.status !== "error" && (
                     <input type="checkbox" checked={row.selected} onChange={() => toggleSelected(row.id)} disabled={saving || row.status !== "ready"} className="mt-1" aria-label={`Select project ${row.id}`} />
                   )}
                   <div className="min-w-0 flex-1">
