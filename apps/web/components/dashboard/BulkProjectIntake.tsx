@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactElement } from "react";
-import { Check, CircleAlert, LoaderCircle, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, CircleAlert, LoaderCircle, Sparkles, Trash2 } from "lucide-react";
 import { callAI, type CallResult } from "@/lib/models";
 import { adminApi } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
@@ -138,10 +138,6 @@ export function BulkProjectIntake({ onSaved }: BulkProjectIntakeProps): ReactEle
       : `Added ${saved}; ${failed} could not be saved. Review the errors and retry those projects.`);
   };
 
-  const addAnother = (): void => {
-    setInput((current) => current ? `${current.replace(/\s+$/, "")}\nhttps://demo.example | https://github.com/owner/repository` : "https://demo.example | https://github.com/owner/repository");
-  };
-
   const readyCount = rows.filter((row) => (row.status === "ready" || row.status === "save-error") && row.selected).length;
 
   return (
@@ -167,8 +163,7 @@ export function BulkProjectIntake({ onSaved }: BulkProjectIntakeProps): ReactEle
 
       {rows.length === 0 ? (
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={addAnother} icon={<Plus size={14} />}>Add example row</Button>
-          <Button onClick={() => { void inspect(); }} disabled={!input.trim() || inspecting} loading={inspecting} icon={!inspecting && <Sparkles size={15} />}>
+<Button onClick={() => { void inspect(); }} disabled={!input.trim() || inspecting} loading={inspecting} icon={!inspecting && <Sparkles size={15} />}>
             {inspecting ? "Inspecting repositories…" : "Inspect projects"}
           </Button>
         </div>
