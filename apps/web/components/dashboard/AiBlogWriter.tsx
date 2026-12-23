@@ -50,21 +50,36 @@ export function AiBlogWriter({ onInsert, onThumbnail }: AiBlogWriterProps): Reac
     setError("");
 
     abortRef.current = new AbortController();
+    let generatedContent = "";
 
     const result: StreamResult = await streamSSE(
       "/ai/generate/blog/stream",
       { topic: topic.trim(), outline: outline.trim() || undefined, tone, model },
-      (delta: string): void => setDraft((prev: string): string => prev + delta),
+      (delta: string): void => {
+        generatedContent += delta;
+        setDraft((prev: string): string => prev + delta);
+      },
       abortRef.current.signal
     );
 
     if (result.ok) {
       setStage("done");
+      if (onThumbnail && generatedContent.trim().length >= 80) {
+        setThumbnailLoading(true);
+        setThumbnailError("");
+        const image: CallResult<{ coverImageUrl: string }> = await callAI<{ coverImageUrl: string }>("/ai/blog/thumbnail", {
+          title: topic.trim(),
+          content: generatedContent,
+        });
+        if (image.ok && image.data?.coverImageUrl) onThumbnail(image.data.coverImageUrl);
+        else setThumbnailError(image.error ?? "The article is ready, but its cover could not be generated.");
+        setThumbnailLoading(false);
+      }
     } else {
       setStage("error");
       setError(result.error ?? "Generation failed.");
     }
-  }, [topic, outline, tone, model, stage]);
+  }, [topic, outline, tone, model, stage, onThumbnail]);
 
   const generateTopics = async (): Promise<void> => {
     if (topicsLoading) return;
@@ -252,7 +267,7 @@ export function AiBlogWriter({ onInsert, onThumbnail }: AiBlogWriterProps): Reac
               </Button>
               {stage === "done" && onThumbnail && (
                 <Button size="sm" variant="secondary" onClick={(): void => { void generateThumbnail(); }} loading={thumbnailLoading}>
-                  {thumbnailLoading ? "Making cover…" : "✦ Generate cover"}
+                  {thumbnailLoading ? "Making cover…" : "↻ Regenerate cover"}
                 </Button>
               )}
               {onInsert && stage === "done" && (
