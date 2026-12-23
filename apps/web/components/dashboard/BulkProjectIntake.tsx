@@ -40,7 +40,7 @@ interface BulkProjectIntakeProps {
 function parseRows(value: string): IntakeRow[] {
   return value.split("\n").map((line, index) => {
     const [demoUrl = "", githubUrl = ""] = line.split("|").map((part) => part.trim());
-    return { id: index + 1, demoUrl, githubUrl, status: "idle", selected: true };
+    return { id: index + 1, demoUrl, githubUrl, status: "idle" as const, selected: true };
   }).filter((row) => row.demoUrl || row.githubUrl);
 }
 
