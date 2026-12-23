@@ -4,13 +4,14 @@ import { useEffect, useState, useCallback, useRef, type ChangeEvent, type ReactE
 import { FolderKanban, Sparkles, Star, Upload, X } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { AiProjectEnhancer } from "@/components/dashboard/AiProjectEnhancer";
+import { BulkProjectIntake } from "@/components/dashboard/BulkProjectIntake";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState, TableSkeleton } from "@/components/dashboard/EmptyState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { Project, ProjectCodeExample, Era, ApiResponse } from "@devcraft/types";
 
-type Tab = "list" | "new" | "edit";
+type Tab = "list" | "new" | "edit" | "bulk";
 
 interface ProjectFormState {
   title:         string;
@@ -358,7 +359,10 @@ export default function ProjectsDashboard(): ReactElement {
             </Button>
           )}
           {tab === "list" && (
-            <Button onClick={startNew}>+ Add Project</Button>
+            <>
+              <Button variant="secondary" onClick={(): void => setTab("bulk")}>Bulk add</Button>
+              <Button onClick={startNew}>+ Add Project</Button>
+            </>
           )}
         </div>
       </div>
@@ -496,6 +500,22 @@ export default function ProjectsDashboard(): ReactElement {
             )}
           </div>
         </>
+      )}
+
+      {tab === "bulk" && (
+        <div className="rounded-2xl border p-5 sm:p-6 max-w-3xl" style={{ background: "var(--card)", borderColor: "var(--rim)" }}>
+          <div className="flex items-center gap-2 mb-4">
+            <Sparkles size={19} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--brand)" }} />
+            <div>
+              <p className="font-semibold text-[16px]" style={{ color: "var(--ink)" }}>Bulk AI project intake</p>
+              <p className="text-[11px] mt-0.5" style={{ color: "var(--ghost)" }}>Inspect multiple repositories and add them as drafts.</p>
+            </div>
+          </div>
+          <BulkProjectIntake onSaved={(count): void => {
+            void load();
+            setNotice(`Added ${count} project${count === 1 ? "" : "s"} as drafts.`);
+          }} />
+        </div>
       )}
 
       {/* EDITOR */}
