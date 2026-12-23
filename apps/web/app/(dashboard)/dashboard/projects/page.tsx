@@ -33,11 +33,19 @@ interface ProjectFormState {
 }
 
 interface EnhancedFields {
-  tagline?:     string;
-  description?: string;
-  problem?:     string;
-  solution?:    string;
-  impact?:      string;
+  title: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  era: Era;
+  problem: string;
+  solution: string;
+  impact: string;
+  techStack: string[];
+  metrics: Record<string, string | number> | null;
+  codeExamples: ProjectCodeExample[];
+  liveUrl: string;
+  githubUrl: string;
 }
 type PendingAction = { type: "archive" | "notify"; project: Project } | null;
 
@@ -311,7 +319,22 @@ export default function ProjectsDashboard(): ReactElement {
   };
 
   const applyEnhanced = (fields: EnhancedFields): void => {
-    setForm((prev: ProjectFormState): ProjectFormState => ({ ...prev, ...fields }));
+    setForm((prev: ProjectFormState): ProjectFormState => ({
+      ...prev,
+      title: fields.title,
+      slug: fields.slug,
+      tagline: fields.tagline,
+      description: fields.description,
+      era: fields.era,
+      problem: fields.problem,
+      solution: fields.solution,
+      impact: fields.impact,
+      techStack: fields.techStack.join(", "),
+      metrics: fields.metrics ? JSON.stringify(fields.metrics, null, 2) : "",
+      codeExamples: JSON.stringify(fields.codeExamples, null, 2),
+      liveUrl: fields.liveUrl,
+      githubUrl: fields.githubUrl,
+    }));
   };
 
   const filtered: Project[] = projects
@@ -637,7 +660,7 @@ export default function ProjectsDashboard(): ReactElement {
             <div className="rounded-2xl border p-6 h-fit" style={{ background: "var(--card)", borderColor: "var(--rim)" }}>
               <div className="flex items-center gap-2 mb-4">
                 <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--brand)" }} />
-                <p className="font-semibold text-[16px]" style={{ color: "var(--ink)" }}>AI Project Enhancer</p>
+                <p className="font-semibold text-[16px]" style={{ color: "var(--ink)" }}>AI Project Setup</p>
               </div>
               <AiProjectEnhancer title={form.title} era={form.era} onApply={applyEnhanced} />
             </div>
