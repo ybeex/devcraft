@@ -4,13 +4,14 @@ import { useEffect, useState, useCallback, useRef, type ChangeEvent, type ReactE
 import { FolderKanban, Sparkles, Star, Upload, X } from "lucide-react";
 import { adminApi } from "@/lib/api";
 import { AiProjectEnhancer } from "@/components/dashboard/AiProjectEnhancer";
+import { BulkProjectIntake } from "@/components/dashboard/BulkProjectIntake";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState, TableSkeleton } from "@/components/dashboard/EmptyState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { Project, ProjectCodeExample, Era, ApiResponse } from "@devcraft/types";
 
-type Tab = "list" | "new" | "edit";
+type Tab = "list" | "new" | "edit" | "bulk";
 
 interface ProjectFormState {
   title:         string;
@@ -33,11 +34,19 @@ interface ProjectFormState {
 }
 
 interface EnhancedFields {
-  tagline?:     string;
-  description?: string;
-  problem?:     string;
-  solution?:    string;
-  impact?:      string;
+  title: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  era: Era;
+  problem: string;
+  solution: string;
+  impact: string;
+  techStack: string[];
+  metrics: Record<string, string | number> | null;
+  codeExamples: ProjectCodeExample[];
+  liveUrl: string;
+  githubUrl: string;
 }
 type PendingAction = { type: "archive" | "notify"; project: Project } | null;
 
@@ -183,7 +192,7 @@ export default function ProjectsDashboard(): ReactElement {
   const startNew = (): void => {
     setEditId(null);
     setForm({ ...EMPTY_FORM });
-    setShowAI(false);
+    setShowAI(true);
     setTab("new");
   };
 
@@ -311,7 +320,22 @@ export default function ProjectsDashboard(): ReactElement {
   };
 
   const applyEnhanced = (fields: EnhancedFields): void => {
-    setForm((prev: ProjectFormState): ProjectFormState => ({ ...prev, ...fields }));
+    setForm((prev: ProjectFormState): ProjectFormState => ({
+      ...prev,
+      title: fields.title,
+      slug: fields.slug,
+      tagline: fields.tagline,
+      description: fields.description,
+      era: fields.era,
+      problem: fields.problem,
+      solution: fields.solution,
+      impact: fields.impact,
+      techStack: fields.techStack.join(", "),
+      metrics: fields.metrics ? JSON.stringify(fields.metrics, null, 2) : "",
+      codeExamples: JSON.stringify(fields.codeExamples, null, 2),
+      liveUrl: fields.liveUrl,
+      githubUrl: fields.githubUrl,
+    }));
   };
 
   const filtered: Project[] = projects
@@ -335,7 +359,10 @@ export default function ProjectsDashboard(): ReactElement {
             </Button>
           )}
           {tab === "list" && (
-            <Button onClick={startNew}>+ Add Project</Button>
+            <>
+              <Button variant="secondary" onClick={(): void => setTab("bulk")}>Bulk add</Button>
+              <Button onClick={startNew}>+ Add Project</Button>
+            </>
           )}
         </div>
       </div>
@@ -473,6 +500,22 @@ export default function ProjectsDashboard(): ReactElement {
             )}
           </div>
         </>
+      )}
+
+      {tab === "bulk" && (
+        <div className="rounded-2xl border p-5 sm:p-6 max-w-3xl" style={{ background: "var(--card)", borderColor: "var(--rim)" }}>
+          <div className="flex items-center gap-2 mb-4">
+            <Sparkles size={19} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--brand)" }} />
+            <div>
+              <p className="font-semibold text-[16px]" style={{ color: "var(--ink)" }}>Bulk AI project intake</p>
+              <p className="text-[11px] mt-0.5" style={{ color: "var(--ghost)" }}>Inspect multiple repositories and add them as drafts.</p>
+            </div>
+          </div>
+          <BulkProjectIntake onSaved={(count): void => {
+            void load();
+            setNotice(`Added ${count} project${count === 1 ? "" : "s"} as drafts.`);
+          }} />
+        </div>
       )}
 
       {/* EDITOR */}
@@ -637,9 +680,9 @@ export default function ProjectsDashboard(): ReactElement {
             <div className="rounded-2xl border p-6 h-fit" style={{ background: "var(--card)", borderColor: "var(--rim)" }}>
               <div className="flex items-center gap-2 mb-4">
                 <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--brand)" }} />
-                <p className="font-semibold text-[16px]" style={{ color: "var(--ink)" }}>AI Project Enhancer</p>
+                <p className="font-semibold text-[16px]" style={{ color: "var(--ink)" }}>AI Project Setup</p>
               </div>
-              <AiProjectEnhancer title={form.title} era={form.era} onApply={applyEnhanced} />
+              <AiProjectEnhancer onApply={applyEnhanced} />
             </div>
           )}
         </div>

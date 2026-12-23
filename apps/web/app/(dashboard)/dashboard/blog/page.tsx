@@ -487,7 +487,7 @@ export default function BlogDashboard(): ReactElement {
               <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" style={{ color: "var(--brand)" }} />
               <p className="font-semibold text-[16px]" style={{ color: "var(--ink)" }}>AI Blog Writer</p>
             </div>
-            <AiBlogWriter onInsert={handleAiInsert} />
+            <AiBlogWriter onInsert={handleAiInsert} onThumbnail={(url: string): void => setField("coverImageUrl", url)} />
           </div>
         </div>
       )}

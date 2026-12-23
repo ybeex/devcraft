@@ -1,241 +1,95 @@
 "use client";
 
-import { useState, useCallback, type ChangeEvent, type ReactElement } from "react";
-import { Check, Sparkles } from "lucide-react";
-import { callAI, type ModelId, type CallResult } from "@/lib/models";
-import { ModelDropdown } from "./ModelSelector";
+import { useState, type ChangeEvent, type ReactElement } from "react";
+import { Sparkles, Check, ExternalLink } from "lucide-react";
+import { callAI, type CallResult } from "@/lib/models";
 import { Button } from "@/components/ui/Button";
-import { BrandedSelect } from "@/components/ui/Select";
-import type { Era } from "@devcraft/types";
+import type { Era, ProjectCodeExample } from "@devcraft/types";
 
-interface EnhancedProject {
-  tagline:          string;
-  description:      string;
-  problem:          string;
-  solution:         string;
-  impact:           string;
-  suggestedMetrics: string[];
+interface InspectedProject {
+  title: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  era: Era;
+  problem: string;
+  solution: string;
+  impact: string;
+  techStack: string[];
+  metrics: Record<string, string | number> | null;
+  codeExamples: ProjectCodeExample[];
+  liveUrl: string;
+  githubUrl: string;
 }
 
 interface AiProjectEnhancerProps {
-  title?:   string;
-  era?:     Era;
-  onApply?: (fields: Partial<EnhancedProject>) => void;
+  onApply?: (fields: InspectedProject) => void;
 }
 
-interface FieldConfigEntry {
-  key:        keyof Omit<EnhancedProject, "suggestedMetrics">;
-  label:      string;
-  multiline?: boolean;
-}
+export function AiProjectEnhancer({ onApply }: AiProjectEnhancerProps): ReactElement {
+  const [demoUrl, setDemoUrl] = useState("");
+  const [githubUrl, setGithubUrl] = useState("");
+  const [result, setResult] = useState<InspectedProject | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [applied, setApplied] = useState(false);
 
-const ERA_LABELS: Record<Era, string> = {
-  FOUNDATION: "Foundation — early learning project",
-  INTERNSHIP: "HNG Internship — team sprint project",
-  SAAS:       "SaaS — live product with real users",
-};
-
-const ERA_ENTRIES: [Era, string][] = Object.entries(ERA_LABELS) as [Era, string][];
-
-const FIELD_CONFIG: readonly FieldConfigEntry[] = [
-  { key: "tagline",     label: "Tagline" },
-  { key: "description", label: "Description",       multiline: true },
-  { key: "problem",     label: "Problem Statement",  multiline: true },
-  { key: "solution",    label: "Solution",           multiline: true },
-  { key: "impact",      label: "Impact / Outcome",   multiline: true },
-];
-
-export function AiProjectEnhancer({
-  title: initialTitle = "",
-  era:   initialEra    = "SAAS",
-  onApply,
-}: AiProjectEnhancerProps): ReactElement {
-  const [title, setTitle]     = useState<string>(initialTitle);
-  const [era, setEra]         = useState<Era>(initialEra);
-  const [notes, setNotes]     = useState<string>("");
-  const [model, setModel]     = useState<ModelId>("qwen/qwen3-coder-480b-a35b-07-25");
-  const [result, setResult]   = useState<EnhancedProject | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError]     = useState<string>("");
-  const [applied, setApplied] = useState<Set<keyof EnhancedProject>>(new Set());
-
-  const enhance = useCallback(async (): Promise<void> => {
-    if (!title.trim() || !notes.trim() || loading) return;
+  const inspect = async (): Promise<void> => {
+    if (!demoUrl.trim() || !githubUrl.trim() || loading) return;
     setLoading(true);
     setError("");
     setResult(null);
-    setApplied(new Set());
-
-    const res: CallResult<EnhancedProject> = await callAI<EnhancedProject>("/ai/generate/project", {
-      title,
-      rawNotes: notes,
-      era,
-      model,
+    setApplied(false);
+    const response: CallResult<InspectedProject> = await callAI<InspectedProject>("/ai/projects/inspect", {
+      demoUrl: demoUrl.trim(),
+      githubUrl: githubUrl.trim(),
     });
-
-    if (res.ok && res.data) {
-      setResult(res.data);
-    } else {
-      setError(res.error ?? "Enhancement failed.");
-    }
+    if (response.ok && response.data) setResult(response.data);
+    else setError(response.error ?? "Project inspection failed.");
     setLoading(false);
-  }, [title, notes, era, model, loading]);
-
-  const applyField = (field: keyof Omit<EnhancedProject, "suggestedMetrics">): void => {
-    if (!result || !onApply) return;
-    onApply({ [field]: result[field] });
-    setApplied((prev: Set<keyof EnhancedProject>): Set<keyof EnhancedProject> => new Set(prev).add(field));
   };
 
-  const applyAll = (): void => {
+  const apply = (): void => {
     if (!result || !onApply) return;
-    const { suggestedMetrics: _suggestedMetrics, ...fields }: EnhancedProject = result;
-    onApply(fields);
-    setApplied(new Set(Object.keys(result) as (keyof EnhancedProject)[]));
+    onApply(result);
+    setApplied(true);
   };
 
-  const handleTitleChange = (e: ChangeEvent<HTMLInputElement>): void => setTitle(e.target.value);
-  const handleNotesChange = (e: ChangeEvent<HTMLTextAreaElement>): void => setNotes(e.target.value);
+  const handleDemoChange = (event: ChangeEvent<HTMLInputElement>): void => setDemoUrl(event.target.value);
+  const handleGithubChange = (event: ChangeEvent<HTMLInputElement>): void => setGithubUrl(event.target.value);
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Inputs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-[12px] font-semibold mb-1.5" style={{ color: "var(--dim)" }}>
-            Project Title *
-          </label>
-          <input
-            value={title}
-            onChange={handleTitleChange}
-            placeholder="e.g. DevRent"
-            className="w-full px-4 py-2.5 rounded-xl border text-[13px] outline-none transition-all focus:border-(--brand)"
-            style={{ background: "var(--raised)", borderColor: "var(--rim)", color: "var(--ink)" }}
-          />
-        </div>
-        <div>
-          <label htmlFor="ai-project-era" className="block text-[12px] font-semibold mb-1.5" style={{ color: "var(--dim)" }}>Era</label>
-          <BrandedSelect
-            id="ai-project-era"
-            value={era}
-            onValueChange={setEra}
-            options={ERA_ENTRIES.map(([value, label]) => ({ value, label }))}
-            className="w-full px-4 py-2.5 text-[13px]"
-          />
-        </div>
-      </div>
-
+    <div className="flex flex-col gap-4">
+      <p className="text-[12px] leading-relaxed" style={{ color: "var(--dim)" }}>
+        Paste the two links. AI reads the repository README and project metadata, then drafts the portfolio fields for your review.
+      </p>
       <div>
-        <label className="block text-[12px] font-semibold mb-1.5" style={{ color: "var(--dim)" }}>
-          Raw Notes — dump everything here *
-        </label>
-        <textarea
-          value={notes}
-          onChange={handleNotesChange}
-          rows={6}
-          placeholder="What did you build? What problem did it solve? Any metrics (users, uptime, performance gains)? Tech used? What went wrong? What did you learn? Just bullet points is fine."
-          className="w-full px-4 py-3 rounded-xl border text-[13px] leading-[1.6] outline-none transition-all
-            focus:border-(--brand) resize-y"
-          style={{ background: "var(--raised)", borderColor: "var(--rim)", color: "var(--ink)" }}
-        />
+        <label className="block text-[12px] font-semibold mb-1.5" style={{ color: "var(--dim)" }}>Live demo URL</label>
+        <input value={demoUrl} onChange={handleDemoChange} type="url" placeholder="https://your-project.vercel.app" className="w-full px-3 py-2.5 rounded-xl border text-[13px] outline-none focus:border-(--brand)" style={{ background: "var(--raised)", borderColor: "var(--rim)", color: "var(--ink)" }} />
       </div>
-
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3">
-          <label className="text-[12px] font-semibold" style={{ color: "var(--dim)" }}>Model</label>
-          <ModelDropdown value={model} onChange={setModel} />
-        </div>
-        <Button
-          onClick={(): void => { void enhance(); }}
-          disabled={!title.trim() || !notes.trim()}
-          loading={loading}
-          icon={!loading && <Sparkles size={16} aria-hidden="true" />}
-        >
-          {loading ? "Enhancing…" : "Enhance Project"}
-        </Button>
+      <div>
+        <label className="block text-[12px] font-semibold mb-1.5" style={{ color: "var(--dim)" }}>GitHub repository URL</label>
+        <input value={githubUrl} onChange={handleGithubChange} type="url" placeholder="https://github.com/you/project" className="w-full px-3 py-2.5 rounded-xl border text-[13px] outline-none focus:border-(--brand)" style={{ background: "var(--raised)", borderColor: "var(--rim)", color: "var(--ink)" }} />
       </div>
-
-      {error && (
-        <p
-          className="text-[12px] px-4 py-3 rounded-xl"
-          style={{ background: "var(--neg-bg)", color: "var(--neg-text)" }}
-        >
-          {error}
-        </p>
-      )}
-
+      <Button onClick={(): void => { void inspect(); }} disabled={!demoUrl.trim() || !githubUrl.trim()} loading={loading} icon={!loading && <Sparkles size={15} />}>
+        {loading ? "Reading repository…" : "Generate project details"}
+      </Button>
+      {error && <p role="alert" className="text-[12px] px-3 py-2 rounded-lg" style={{ background: "var(--neg-bg)", color: "var(--neg-text)" }}>{error}</p>}
       {result && (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <p className="text-[13px] font-semibold" style={{ color: "var(--ink)" }}>AI-Enhanced Fields</p>
-            {onApply && (
-              <Button size="sm" onClick={applyAll}>
-                Apply All
-              </Button>
-            )}
-          </div>
-
-          {FIELD_CONFIG.map(({ key, label }: FieldConfigEntry): ReactElement => {
-            const val: string   = result[key];
-            const done: boolean = applied.has(key);
-            return (
-              <div
-                key={key}
-                className="rounded-xl border overflow-hidden"
-                style={{ borderColor: done ? "var(--brand)" : "var(--rim)" }}
-              >
-                <div
-                  className="flex items-center justify-between px-4 py-2.5"
-                  style={{ background: done ? "var(--brand-muted)" : "var(--raised)", borderBottom: "1px solid var(--rim)" }}
-                >
-                  <p
-                    className="text-[11px] font-bold uppercase tracking-[1px]"
-                    style={{ color: done ? "var(--brand)" : "var(--dim)" }}
-                  >
-                    {label}
-                  </p>
-                  {onApply && (
-                    <button
-                      type="button"
-                      onClick={(): void => applyField(key)}
-                      className="text-[11px] font-semibold transition-all hover:opacity-70"
-                      style={{ color: done ? "var(--brand)" : "var(--ghost)" }}
-                    >
-                      {done ? <span className="inline-flex items-center gap-1"><Check size={13} aria-hidden="true" />Applied</span> : "Apply"}
-                    </button>
-                  )}
-                </div>
-                <p
-                  className="px-4 py-3 text-[13px] leading-[1.65]"
-                  style={{ color: "var(--ink)", background: "var(--card)" }}
-                >
-                  {val}
-                </p>
-              </div>
-            );
-          })}
-
-          {result.suggestedMetrics.length > 0 && (
-            <div
-              className="rounded-xl border p-4"
-              style={{ background: "var(--indigo-bg)", borderColor: "var(--indigo)" }}
-            >
-              <p className="text-[11px] font-bold uppercase tracking-[1px] mb-2" style={{ color: "var(--indigo)" }}>
-                Suggested Metrics to Track
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {result.suggestedMetrics.map((m: string): ReactElement => (
-                  <span
-                    key={m}
-                    className="text-[12px] px-2.5 py-1 rounded-full border font-mono"
-                    style={{ background: "var(--raised)", borderColor: "var(--rim)", color: "var(--dim)" }}
-                  >
-                    {m}
-                  </span>
-                ))}
-              </div>
+        <div className="rounded-xl border p-4 flex flex-col gap-3" style={{ borderColor: "var(--rim)", background: "var(--raised)" }}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-semibold text-[14px]" style={{ color: "var(--ink)" }}>{result.title}</p>
+              <p className="text-[11px] mt-1" style={{ color: "var(--ghost)" }}>{result.techStack.join(" · ") || "No stack detected"} · {result.era}</p>
             </div>
-          )}
+            <a href={result.githubUrl} target="_blank" rel="noreferrer" aria-label="Open GitHub repository" style={{ color: "var(--brand)" }}><ExternalLink size={15} /></a>
+          </div>
+          <p className="text-[12px] leading-relaxed" style={{ color: "var(--dim)" }}>{result.tagline}</p>
+          <p className="text-[12px] leading-relaxed" style={{ color: "var(--dim)" }}>{result.description}</p>
+          <p className="text-[11px]" style={{ color: "var(--ghost)" }}>AI leaves unverified metrics and code samples empty. Check every generated field before publishing.</p>
+          <Button onClick={apply} disabled={applied}>
+            {applied ? <><Check size={14} /> Applied to project form</> : "Apply generated fields"}
+          </Button>
         </div>
       )}
     </div>

@@ -276,21 +276,13 @@ export async function aiRoutes(app: FastifyInstance) {
     const model = resolveModel(modelId, DEFAULT_WRITING_MODEL);
     const cfg   = MODELS[model];
 
-    const userPrompt = `Write a full blog post in MDX format.
+    const userPrompt = `Write a blog post in MDX format.
 
 Topic: ${topic}
 Tone: ${tone}
-${outline ? `Outline:\n${outline}` : "Create your own structure."}
+${outline ? `Optional direction from the author:\n${outline}` : "Choose a natural structure that serves this particular idea."}
 
-Requirements:
-- Compelling opening paragraph (no heading)
-- ## for main sections, ### for subsections
-- At least one code snippet in a relevant language
-- Personal insight or opinion section
-- Practical takeaway at the end
-- First person voice (I, my)
-- Target: 800–1200 words
-- MDX body content only — no frontmatter`;
+Write this as a relaxed, intelligent conversation with a curious friend. It should feel like the author is sharing something they have been thinking about, not delivering a lecture. Open with a specific observation, tension, or interesting angle. Let paragraphs and transitions breathe. Use headings only where they genuinely help. A code example is optional, not a requirement. Avoid formulaic "key takeaways", forced personal sections, generic motivational endings, and canned AI phrases. Do not invent first-person experiences, project outcomes, metrics, or personal opinions. Never insert Kano, Nigeria, northern Nigerian references, tailoring, or mathematics unless directly relevant to this topic. Usually aim for 600–1000 words, but do not pad. Return MDX body only, without frontmatter.`;
 
     setSseHeaders(reply);
     reply.hijack();
