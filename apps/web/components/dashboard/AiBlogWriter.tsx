@@ -39,7 +39,11 @@ export function AiBlogWriter({ onInsert, onThumbnail }: AiBlogWriterProps): Reac
   const [draft, setDraft]     = useState<string>("");
   const [stage, setStage]     = useState<Stage>("idle");
   const [error, setError]     = useState<string>("");
-  const [showOutline, setShowOutline] = useState<boolean>(false);\n  const [topics, setTopics] = useState<TopicIdea[]>([]);\n  const [topicsLoading, setTopicsLoading] = useState<boolean>(false);\n  const [thumbnailLoading, setThumbnailLoading] = useState<boolean>(false);\n  const [thumbnailError, setThumbnailError] = useState<string>("");
+  const [showOutline, setShowOutline] = useState<boolean>(false);
+  const [topics, setTopics] = useState<TopicIdea[]>([]);
+  const [topicsLoading, setTopicsLoading] = useState<boolean>(false);
+  const [thumbnailLoading, setThumbnailLoading] = useState<boolean>(false);
+  const [thumbnailError, setThumbnailError] = useState<string>("");
 
   const abortRef = useRef<AbortController | null>(null);
 
