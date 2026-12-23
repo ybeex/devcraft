@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { openrouter, DEFAULT_CODE_MODEL, DEFAULT_WRITING_MODEL, MODELS } from "../services/openrouter.service.js";
 
@@ -104,6 +105,64 @@ export async function aiContentRoutes(app: FastifyInstance) {
     } catch (error) {
       app.log.error(error, "AI project inspection failed");
       return reply.status(502).send({ ok: false, error: "Could not inspect this project. Check the URLs and try again." });
+    }
+  });
+
+  app.post("/blog/thumbnail", { preHandler: requireAuth, config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const schema = z.object({ title: z.string().min(3).max(200), content: z.string().min(80).max(12000) });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) return reply.status(400).send({ ok: false, error: "Add a title and some article content before generating a thumbnail." });
+
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const cloudApiKey = process.env.CLOUDINARY_API_KEY;
+    const cloudSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!apiKey || !cloudName || !cloudApiKey || !cloudSecret) {
+      return reply.status(503).send({ ok: false, error: "Image generation or Cloudinary is not configured on the server." });
+    }
+
+    try {
+      const imageResponse = await fetch("https://openrouter.ai/api/v1/images", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "black-forest-labs/flux.2-klein-4b",
+          prompt: `Create a premium editorial blog cover image, wide 16:9 landscape composition, no words, no letters, no logos, no watermark. Visually communicate the central idea of this article with one clear visual metaphor and refined art direction. Avoid generic stock-photo aesthetics. Strong composition, thoughtful lighting, restrained palette, visually legible at small thumbnail size. Article title: ${parsed.data.title}. Article substance: ${parsed.data.content.slice(0, 6000)}`,
+          aspect_ratio: "16:9",
+          response_format: "b64_json",
+        }),
+        signal: AbortSignal.timeout(90000),
+      });
+      if (!imageResponse.ok) {
+        const detail = await imageResponse.text();
+        app.log.error({ status: imageResponse.status, detail: detail.slice(0, 1000) }, "OpenRouter image generation failed");
+        return reply.status(502).send({ ok: false, error: "The image provider could not generate a thumbnail. Try again later." });
+      }
+      const generated: unknown = await imageResponse.json();
+      const imageData = generated && typeof generated === "object" ? (generated as { data?: Array<{ b64_json?: string; media_type?: string }> }).data?.[0] : undefined;
+      if (!imageData?.b64_json) throw new Error("Image provider returned no image data.");
+
+      const timestamp = Math.floor(Date.now() / 1000);
+      const folder = "blog";
+      const signature = createHash("sha1").update(`folder=${folder}&timestamp=${timestamp}${cloudSecret}`).digest("hex");
+      const bytes = Buffer.from(imageData.b64_json, "base64");
+      const mimeType = imageData.media_type || "image/png";
+      const form = new FormData();
+      form.append("file", new Blob([bytes], { type: mimeType }), "blog-thumbnail.png");
+      form.append("api_key", cloudApiKey);
+      form.append("timestamp", String(timestamp));
+      form.append("folder", folder);
+      form.append("signature", signature);
+      const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: "POST", body: form, signal: AbortSignal.timeout(30000) });
+      const upload: unknown = await uploadResponse.json();
+      if (!uploadResponse.ok || !upload || typeof upload !== "object" || typeof (upload as { secure_url?: unknown }).secure_url !== "string") {
+        app.log.error({ status: uploadResponse.status }, "Generated thumbnail Cloudinary upload failed");
+        return reply.status(502).send({ ok: false, error: "Thumbnail generated but could not be saved to Cloudinary." });
+      }
+      return reply.send({ ok: true, data: { coverImageUrl: (upload as { secure_url: string }).secure_url } });
+    } catch (error) {
+      app.log.error(error, "Blog thumbnail generation failed");
+      return reply.status(502).send({ ok: false, error: "Could not generate a thumbnail right now." });
     }
   });
 
