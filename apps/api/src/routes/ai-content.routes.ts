@@ -146,9 +146,11 @@ export async function aiContentRoutes(app: FastifyInstance) {
       const folder = "blog";
       const signature = createHash("sha1").update(`folder=${folder}&timestamp=${timestamp}${cloudSecret}`).digest("hex");
       const bytes = Buffer.from(imageData.b64_json, "base64");
+      const imageBuffer = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(imageBuffer).set(bytes);
       const mimeType = imageData.media_type || "image/png";
       const form = new FormData();
-      form.append("file", new Blob([bytes], { type: mimeType }), "blog-thumbnail.png");
+      form.append("file", new Blob([imageBuffer], { type: mimeType }), "blog-thumbnail.png");
       form.append("api_key", cloudApiKey);
       form.append("timestamp", String(timestamp));
       form.append("folder", folder);
